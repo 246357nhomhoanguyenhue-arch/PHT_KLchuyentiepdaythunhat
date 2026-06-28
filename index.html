@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám phá Kim loại chuyển tiếp - Bài 19</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;       /* Xanh đậm */
+            --primary: #1e293b;       /* Xanh nhạt hơn cho card */
+            --accent: #facc15;        /* Vàng */
+            --accent-hover: #eab308;
+            --highlight: #ec4899;     /* Hồng đậm */
+            --highlight-hover: #db2777;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --correct: #22c55e;
+            --incorrect: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            /* Giả lập tỷ lệ 16:9 trên màn hình lớn */
+            min-height: 100vh;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (min-width: 1024px) {
+            .container {
+                aspect-ratio: 16/9;
+                min-height: auto;
+                box-shadow: 0 0 30px rgba(0,0,0,0.5);
+                border-radius: 20px;
+                background: #111827;
+                margin-top: 2vh;
+                overflow-y: auto;
+            }
+        }
+
+        /* Màn hình đăng nhập */
+        #login-screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            min-height: 80vh;
+            text-align: center;
+            animation: fadeIn 1s ease-in-out;
+        }
+
+        #login-screen h1 {
+            color: var(--accent);
+            text-shadow: 2px 2px 0px var(--highlight);
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        #login-screen h2 {
+            color: var(--text-main);
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            font-weight: normal;
+        }
+
+        .input-group { margin-bottom: 15px; width: 100%; max-width: 400px; }
+        
+        .input-group input {
+            width: 100%; padding: 15px; border-radius: 25px;
+            border: 2px solid var(--accent);
+            background: rgba(30, 41, 59, 0.8);
+            color: var(--accent); font-size: 1.1rem;
+            text-align: center; outline: none; transition: all 0.3s;
+        }
+        .input-group input:focus { box-shadow: 0 0 15px var(--accent); }
+
+        .btn-large {
+            background: linear-gradient(45deg, var(--highlight), #be185d);
+            color: white; border: none; padding: 15px 40px;
+            font-size: 1.3rem; border-radius: 30px; cursor: pointer;
+            font-weight: bold; box-shadow: 0 5px 15px rgba(236, 72, 153, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s; margin-top: 20px;
+        }
+        .btn-large:hover { transform: scale(1.05); box-shadow: 0 8px 20px rgba(236, 72, 153, 0.6); }
+
+        /* Màn hình chính */
+        #game-screen { display: none; width: 100%; padding-bottom: 50px;}
+
+        .game-header {
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--primary); padding: 15px 20px;
+            border-radius: 15px; margin-bottom: 20px;
+            border-bottom: 4px solid var(--accent);
+            position: sticky; top: 10px; z-index: 100;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .user-info { font-weight: bold; color: var(--accent); }
+        .timer {
+            font-size: 1.5rem; font-weight: bold; background: #000;
+            color: var(--correct); padding: 5px 15px;
+            border-radius: 10px; border: 2px solid var(--correct);
+            font-family: monospace; transition: all 0.3s;
+        }
+        .timer.warning {
+            color: var(--incorrect); border-color: var(--incorrect);
+            animation: blink 1s infinite;
+        }
+        .sound-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-main); }
+
+        .question-card {
+            background: var(--primary); border-radius: 15px; padding: 20px;
+            margin-bottom: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border-left: 5px solid var(--accent); transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .question-card.correct-border { border: 3px solid var(--correct); box-shadow: 0 0 15px rgba(34, 197, 94, 0.3); border-left: 5px solid var(--correct); }
+        .question-card.incorrect-border { border: 3px solid var(--incorrect); box-shadow: 0 0 15px rgba(239, 68, 68, 0.3); border-left: 5px solid var(--incorrect); }
+        
+        .question-title {
+            color: var(--highlight); font-size: 1.2rem; font-weight: bold;
+            margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;
+        }
+        .question-content { line-height: 1.6; font-size: 1.05rem; }
+
+        .pool {
+            display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;
+            padding: 10px; background: rgba(0,0,0,0.2); border-radius: 10px; min-height: 60px;
+        }
+        .drag-item {
+            background: var(--highlight); color: white; padding: 8px 15px;
+            border-radius: 20px; cursor: pointer; font-weight: bold;
+            user-select: none; transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
+            box-shadow: 0 3px 0 #be185d;
+        }
+        .drag-item:active { transform: translateY(3px); box-shadow: none; }
+        .drag-item.selected { transform: scale(1.1); box-shadow: 0 0 15px var(--accent); border: 2px solid var(--accent); }
+
+        .drop-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px;
+        }
+        .dropzone {
+            width: 120px; height: 40px; border: 2px dashed var(--accent);
+            border-radius: 20px; display: flex; justify-content: center;
+            align-items: center; background: rgba(0,0,0,0.3); cursor: pointer;
+        }
+
+        .options-list { list-style: none; margin-top: 10px; }
+        .options-list li { margin-bottom: 10px; }
+        .options-list label {
+            display: flex; align-items: center; cursor: pointer; padding: 10px;
+            background: rgba(0,0,0,0.2); border-radius: 8px; transition: background 0.2s;
+        }
+        .options-list label:hover { background: rgba(0,0,0,0.4); }
+        .options-list input { margin-right: 15px; transform: scale(1.2); accent-color: var(--highlight); }
+
+        .match-table, .tf-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+        .match-table th, .match-table td, .tf-table th, .tf-table td {
+            border: 1px solid rgba(255,255,255,0.2); padding: 8px; text-align: center;
+        }
+        .match-table th, .tf-table th { background: rgba(255,255,255,0.1); color: var(--accent); }
+        .match-table td:first-child, .tf-table td:first-child { text-align: left; }
+        .match-checkbox { transform: scale(1.2); accent-color: var(--highlight); cursor:pointer;}
+
+        .feedback { margin-top: 15px; padding: 15px; border-radius: 8px; display: none; font-size: 0.95rem; }
+        .feedback.show { display: block; animation: fadeIn 0.5s; }
+        .feedback-correct { background: rgba(34, 197, 94, 0.2); border-left: 4px solid var(--correct); }
+        .feedback-incorrect { background: rgba(239, 68, 68, 0.2); border-left: 4px solid var(--incorrect); }
+
+        #result-screen {
+            display: none; text-align: center; background: var(--primary);
+            padding: 30px; border-radius: 15px; margin-top: 20px; box-shadow: 0 0 20px var(--highlight);
+        }
+        .score-circle {
+            width: 150px; height: 150px; border-radius: 50%;
+            background: conic-gradient(var(--accent) 0%, rgba(255,255,255,0.1) 0%);
+            display: flex; justify-content: center; align-items: center;
+            margin: 20px auto; position: relative;
+        }
+        .score-circle::before { content: ""; position: absolute; width: 120px; height: 120px; background: var(--primary); border-radius: 50%; }
+        .score-text { position: relative; font-size: 2.5rem; font-weight: bold; color: var(--accent); }
+
+        .btn-small {
+            background: var(--accent); color: var(--bg-dark); border: none; padding: 10px 20px;
+            border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; transition: 0.2s;
+        }
+        .btn-small:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(250, 204, 21, 0.4); }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center;
+            z-index: 2000;
+        }
+        .modal-box {
+            background: var(--primary); padding: 25px; border-radius: 15px; text-align: center;
+            border: 2px solid var(--accent); max-width: 400px; width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: fadeIn 0.3s;
+        }
+        .modal-box p { font-size: 1.1rem; margin-bottom: 15px; }
+        .modal-box input {
+            width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: 1px solid var(--accent);
+            background: var(--bg-dark); color: white; outline: none; text-align: center; font-size: 1.1rem;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+        .locked { pointer-events: none; opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-screen">
+        <div style="font-size: 4rem; margin-bottom: 20px;">🧪</div>
+        <h1>TRÒ CHƠI KHÁM PHÁ KIM LOẠI CHUYỂN TIẾP</h1>
+        <h2>Bài 19 – Đại cương về kim loại chuyển tiếp dãy thứ nhất</h2>
+        
+        <div class="input-group">
+            <input type="text" id="studentName" placeholder="Nhập Họ và Tên của bạn" required autocomplete="off">
+        </div>
+        <div class="input-group">
+            <input type="text" id="studentClass" placeholder="Nhập Lớp của bạn" required autocomplete="off">
+        </div>
+        
+        <button class="btn-large" onclick="startGame()">BẮT ĐẦU KHÁM PHÁ</button>
+        
+        <div style="margin-top: 30px; color: var(--text-muted); font-size: 1rem; text-align: left; max-width: 400px; background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px;">
+            <p style="color: var(--accent); font-weight:bold; text-align:center; margin-bottom:10px">LUẬT CHƠI</p>
+            <p>1. Trả lời lần lượt các câu hỏi.</p>
+            <p>2. Có thể quay lại sửa trước khi nộp.</p>
+            <p>3. Thời gian: <strong>10 phút</strong>.</p>
+            <p>4. Sau khi nhấn "CHẤM ĐIỂM" sẽ không sửa được.</p>
+            <p style="text-align:center; margin-top:10px; color:white"><strong>Tổng điểm: 10 điểm</strong></p>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <div class="game-header">
+            <div class="user-info" id="display-user">Học sinh: ...</div>
+            <div class="timer" id="timer">10:00</div>
+            <button class="sound-btn" id="btn-sound" onclick="toggleSound()">🔊</button>
+        </div>
+
+        <div id="questions-container">
+            <div class="question-card" id="card-q1">
+                <div class="question-title">CÂU 1 (3 điểm) - Kéo thả</div>
+                <div class="question-content">
+                    <p>Ghép nguyên tố với cấu hình electron thích hợp bằng cách <strong>kéo thả</strong> (hoặc nhấp chọn nguyên tố rồi nhấp vào ô trống).</p>
+                    
+                    <div class="pool" id="pool-q1" data-pool="q1">
+                        <div class="drag-item" data-val="Sc" data-pool="q1">Sc</div>
+                        <div class="drag-item" data-val="Ti" data-pool="q1">Ti</div>
+                        <div class="drag-item" data-val="V" data-pool="q1">V</div>
+                        <div class="drag-item" data-val="Cr" data-pool="q1">Cr</div>
+                        <div class="drag-item" data-val="Mn" data-pool="q1">Mn</div>
+                        <div class="drag-item" data-val="Fe" data-pool="q1">Fe</div>
+                        <div class="drag-item" data-val="Co" data-pool="q1">Co</div>
+                        <div class="drag-item" data-val="Ni" data-pool="q1">Ni</div>
+                        <div class="drag-item" data-val="Cu" data-pool="q1">Cu</div>
+                    </div>
+
+                    <div class="drop-areas">
+                        <div class="drop-row"><span>[Ar]3d¹4s²</span><div class="dropzone" data-target="Sc"></div></div>
+                        <div class="drop-row"><span>[Ar]3d²4s²</span><div class="dropzone" data-target="Ti"></div></div>
+                        <div class="drop-row"><span>[Ar]3d³4s²</span><div class="dropzone" data-target="V"></div></div>
+                        <div class="drop-row"><span>[Ar]3d⁵4s¹</span><div class="dropzone" data-target="Cr"></div></div>
+                        <div class="drop-row"><span>[Ar]3d⁵4s²</span><div class="dropzone" data-target="Mn"></div></div>
+                        <div class="drop-row"><span>[Ar]3d⁶4s²</span><div class="dropzone" data-target="Fe"></div></div>
+                        <div class="drop-row"><span>[Ar]3d⁷4s²</span><div class="dropzone" data-target="Co"></div></div>
+                        <div class="drop-row"><span>[Ar]3d⁸4s²</span><div class="dropzone" data-target="Ni"></div></div>
+                        <div class="drop-row"><span>[Ar]3d¹⁰4s¹</span><div class="dropzone" data-target="Cu"></div></div>
+                    </div>
+                </div>
+                <div class="feedback" id="fb-q1"></div>
+            </div>
+
+            <div class="question-card" id="card-q2">
+                <div class="question-title">CÂU 2 (1 điểm) - Trắc nghiệm</div>
+                <div class="question-content">
+                    <p>Các nguyên tố kim loại chuyển tiếp dãy thứ nhất có đặc điểm nào sau đây?</p>
+                    <ul class="options-list">
+                        <li><label><input type="radio" name="q2" value="A"> A. Thuộc khối p, nhóm A, electron hóa trị chỉ nằm ở phân lớp p.</label></li>
+                        <li><label><input type="radio" name="q2" value="B"> B. Thuộc khối s, nhóm IA, electron hóa trị nằm ở phân lớp s.</label></li>
+                        <li><label><input type="radio" name="q2" value="C"> C. Thuộc khối d (khối B), các electron hóa trị nằm trên các phân lớp 3d và 4s.</label></li>
+                        <li><label><input type="radio" name="q2" value="D"> D. Thuộc khối f, electron hóa trị nằm ở phân lớp f.</label></li>
+                    </ul>
+                </div>
+                <div class="feedback" id="fb-q2"></div>
+            </div>
+
+            <div class="question-card" id="card-q3">
+                <div class="question-title">CÂU 3 (2 điểm) - Nối dữ liệu (Chọn nhiều ô)</div>
+                <div class="question-content">
+                    <p>Dựa vào Bảng 19.1, hãy nối (đánh dấu tích) yêu cầu với các kim loại thích hợp:</p>
+                    <div style="overflow-x: auto;">
+                        <table class="match-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40%">Yêu cầu</th>
+                                    <th>Ti</th><th>V</th><th>Cr</th><th>Mn</th><th>Fe</th><th>Co</th><th>Ni</th><th>Cu</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>a) Có nhiệt độ nóng chảy > Be (1287°C)</td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Ti"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="V"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Cr"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Mn"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Fe"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Co"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Ni"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3a" value="Cu"></td>
+                                </tr>
+                                <tr>
+                                    <td>b) Có khối lượng riêng ≥ 5 g/cm³</td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Ti"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="V"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Cr"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Mn"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Fe"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Co"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Ni"></td>
+                                    <td><input type="checkbox" class="match-checkbox" data-q="q3b" value="Cu"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="feedback" id="fb-q3"></div>
+            </div>
+
+            <div class="question-card" id="card-q4">
+                <div class="question-title">CÂU 4 (1 điểm) - Chọn nhiều đáp án</div>
+                <div class="question-content">
+                    <p>Dựa vào các Bảng lý thuyết, hãy chọn <strong>tất cả các nhận xét đúng</strong> về kim loại chuyển tiếp dãy thứ nhất khi so sánh với K và Ca:</p>
+                    <ul class="options-list">
+                        <li><label><input type="checkbox" name="q4" value="A"> A. Phần lớn có nhiệt độ nóng chảy cao hơn K và Ca.</label></li>
+                        <li><label><input type="checkbox" name="q4" value="B"> B. Phần lớn có khối lượng riêng lớn hơn K và Ca.</label></li>
+                        <li><label><input type="checkbox" name="q4" value="C"> C. Phần lớn có độ cứng lớn hơn Ca (độ cứng của Ca là 1,75).</label></li>
+                        <li><label><input type="checkbox" name="q4" value="D"> D. Phần lớn có khối lượng riêng nhỏ hơn K.</label></li>
+                        <li><label><input type="checkbox" name="q4" value="E"> E. Phần lớn có nhiệt độ nóng chảy thấp hơn Ca.</label></li>
+                        <li><label><input type="checkbox" name="q4" value="F"> F. Phần lớn mềm hơn Ca.</label></li>
+                    </ul>
+                </div>
+                <div class="feedback" id="fb-q4"></div>
+            </div>
+
+            <div class="question-card" id="card-q5">
+                <div class="question-title">CÂU 5 (1 điểm) - Trắc nghiệm</div>
+                <div class="question-content">
+                    <p>Kim loại nào có cấu hình electron <strong>[Ar]3d⁵4s¹</strong>?</p>
+                    <ul class="options-list" style="display:flex; flex-wrap: wrap; gap:20px;">
+                        <li><label><input type="radio" name="q5" value="A"> A. Mn</label></li>
+                        <li><label><input type="radio" name="q5" value="B"> B. Cr</label></li>
+                        <li><label><input type="radio" name="q5" value="C"> C. Fe</label></li>
+                        <li><label><input type="radio" name="q5" value="D"> D. Co</label></li>
+                    </ul>
+                </div>
+                <div class="feedback" id="fb-q5"></div>
+            </div>
+
+            <div class="question-card" id="card-q6">
+                <div class="question-title">CÂU 6 (1 điểm) - Đúng / Sai</div>
+                <div class="question-content">
+                    <table class="tf-table">
+                        <tr>
+                            <th style="width: 70%">Nhận định</th><th>Đúng</th><th>Sai</th>
+                        </tr>
+                        <tr>
+                            <td>1. Kim loại chuyển tiếp dãy thứ nhất gồm các nguyên tố từ Sc đến Cu.</td>
+                            <td><input type="radio" name="q6_1" value="T"></td>
+                            <td><input type="radio" name="q6_1" value="F"></td>
+                        </tr>
+                        <tr>
+                            <td>2. Đồng có độ dẫn điện lớn nhất trong dãy.</td>
+                            <td><input type="radio" name="q6_2" value="T"></td>
+                            <td><input type="radio" name="q6_2" value="F"></td>
+                        </tr>
+                        <tr>
+                            <td>3. Cr có cấu hình [Ar]3d⁴4s².</td>
+                            <td><input type="radio" name="q6_3" value="T"></td>
+                            <td><input type="radio" name="q6_3" value="F"></td>
+                        </tr>
+                        <tr>
+                            <td>4. Kim loại chuyển tiếp dãy thứ nhất có nhiệt độ nóng chảy thấp hơn kim loại kiềm.</td>
+                            <td><input type="radio" name="q6_4" value="T"></td>
+                            <td><input type="radio" name="q6_4" value="F"></td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="feedback" id="fb-q6"></div>
+            </div>
+
+            <div class="question-card" id="card-q7">
+                <div class="question-title">CÂU 7 (1 điểm) - Tình huống thực tế (Kéo thả)</div>
+                <div class="question-content">
+                    <p>Một công ty cần lựa chọn vật liệu. Hãy <strong>kéo thả</strong> kim loại vào ứng dụng (hoặc chạm để chọn).</p>
+                    
+                    <div class="pool" id="pool-q7" data-pool="q7">
+                        <div class="drag-item" data-val="Đồng" data-pool="q7">Đồng</div>
+                        <div class="drag-item" data-val="Crom" data-pool="q7">Crom</div>
+                        <div class="drag-item" data-val="Titan" data-pool="q7">Titan</div>
+                    </div>
+
+                    <div class="drop-areas">
+                        <div class="drop-row"><span>Chế tạo dây dẫn điện</span><div class="dropzone" data-target="Đồng"></div></div>
+                        <div class="drop-row"><span>Mạ chống gỉ cho thiết bị</span><div class="dropzone" data-target="Crom"></div></div>
+                        <div class="drop-row"><span>Chế tạo hợp kim hàng không</span><div class="dropzone" data-target="Titan"></div></div>
+                    </div>
+                </div>
+                <div class="feedback" id="fb-q7"></div>
+            </div>
+
+            <!-- Nút Hoàn thành -->
+            <div style="text-align: center;">
+                <button id="btn-submit" class="btn-large" onclick="submitGame()">HOÀN THÀNH & CHẤM ĐIỂM</button>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <h2 style="color: var(--accent); font-size: 2rem;">KẾT QUẢ BÀI LÀM</h2>
+            <div id="result-user-info" style="margin-top: 10px; font-size: 1.2rem;"></div>
+            
+            <div class="score-circle">
+                <div class="score-text"><span id="final-score">0</span><span style="font-size:1.5rem">/10</span></div>
+            </div>
+            
+            <h3 id="result-message" style="margin-bottom: 20px; font-size: 1.5rem;"></h3>
+            <p id="perfect-count" style="margin-bottom: 10px; font-weight: bold;"></p>
+            
+            <div style="background: rgba(0,0,0,0.3); border-radius: 10px; padding: 15px; margin-top:20px; font-size: 0.95rem; text-align:left; line-height: 1.6;">
+                <p>📌 <strong>Hướng dẫn xem lại bài:</strong></p>
+                <p>- Cuộn lên trên để xem chi tiết từng câu.</p>
+                <p>- Khung màu <span style="color:var(--correct); font-weight:bold;">XANH</span>: Câu đúng 100%.</p>
+                <p>- Khung màu <span style="color:var(--incorrect); font-weight:bold;">ĐỎ</span>: Câu bị sai sót hoặc thiếu ý.</p>
+                <p>- Hãy đọc phần giải thích bên dưới mỗi câu sai để hiểu rõ hơn.</p>
+            </div>
+            
+            <button class="btn-large" style="margin-top: 30px; background: var(--accent); color: var(--bg-dark);" onclick="resetGame()">🔄 LÀM LẠI / VỀ TRANG CHỦ</button>
+        </div>
+    </div>
+
+    <!-- Modal Thông báo chung -->
+    <div id="custom-alert" class="modal-overlay" style="display: none;">
+        <div class="modal-box">
+            <p id="alert-message">Nội dung thông báo</p>
+            <button class="btn-small" onclick="closeAlert()">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let isSoundOn = true;
+    let timerInterval = null;
+    let timeLeft = 600; // 10 phút
+    let isSubmitted = false;
+    let activeDrag = null;
+
+    // Web Audio API để tạo âm thanh trực tiếp (không cần tải file mp3)
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+
+    function showAlert(msg) {
+        document.getElementById('alert-message').innerText = msg;
+        document.getElementById('custom-alert').style.display = 'flex';
+    }
+    
+    function closeAlert() { 
+        document.getElementById('custom-alert').style.display = 'none'; 
+    }
+
+    function playTone(frequency, type, duration) {
+        if (!isSoundOn) return;
+        if (!audioCtx) audioCtx = new AudioContext();
+        
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+        
+        gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSound(type) {
+        if (type === 'correct') {
+            playTone(600, 'sine', 0.1); setTimeout(() => playTone(800, 'sine', 0.2), 100);
+        } else if (type === 'incorrect') {
+            playTone(300, 'sawtooth', 0.3);
+        } else if (type === 'finish') {
+            playTone(400, 'sine', 0.2); setTimeout(() => playTone(500, 'sine', 0.2), 200); setTimeout(() => playTone(600, 'sine', 0.4), 400);
+        } else if (type === 'tick') {
+            playTone(800, 'sine', 0.05); // Âm thanh lúc bấm chọn
+        }
+    }
+
+    function toggleSound() {
+        isSoundOn = !isSoundOn;
+        document.getElementById('btn-sound').textContent = isSoundOn ? '🔊' : '🔇';
+    }
+
+    function shufflePool(poolId) {
+        const pool = document.getElementById(poolId);
+        if (!pool) return;
+        let items = Array.from(pool.children);
+        for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [items[i], items[j]] = [items[j], items[i]]; // Fisher-Yates
+        }
+        items.forEach(item => pool.appendChild(item));
+    }
+
+    function setupDragAndDrop() {
+        const dragItems = document.querySelectorAll('.drag-item');
+        const dropzones = document.querySelectorAll('.dropzone');
+        let draggedItem = null; // Biến lưu phần tử khi dùng thao tác Kéo (chuột)
+        
+        dragItems.forEach(item => {
+            // 1. Thêm thuộc tính draggable cho PC
+            item.setAttribute('draggable', true);
+
+            // --- XỬ LÝ SỰ KIỆN KÉO THẢ (Dành cho Máy tính/Chuột) ---
+            item.addEventListener('dragstart', function(e) {
+                if(isSubmitted) { e.preventDefault(); return; }
+                draggedItem = this;
+                setTimeout(() => this.style.opacity = '0.5', 0); // Làm mờ nhẹ khi đang kéo
+            });
+
+            item.addEventListener('dragend', function() {
+                this.style.opacity = '1';
+                draggedItem = null;
+            });
+
+            // --- XỬ LÝ SỰ KIỆN CLICK/CHẠM (Dành cho Điện thoại/Touch) ---
+            item.addEventListener('click', function(e) {
+                if(isSubmitted) return;
+                e.stopPropagation();
+                
+                // Nếu item đang ở đích (trong ô dropzone)
+                if (this.parentElement.classList.contains('dropzone')) {
+                    // Sửa lỗi: Nếu đang chọn 1 item khác từ kho -> thực hiện hoán đổi
+                    if (activeDrag && activeDrag !== this) {
+                        const dropzone = this.parentElement;
+                        const poolId = 'pool-' + this.getAttribute('data-pool');
+                        document.getElementById(poolId).appendChild(this); // Trả cũ về kho
+                        
+                        dropzone.appendChild(activeDrag); // Bỏ mới vào ô
+                        activeDrag.classList.remove('selected');
+                        activeDrag = null;
+                        playSound('tick');
+                    } else {
+                        // Bấm vào để trả về kho
+                        const poolId = 'pool-' + this.getAttribute('data-pool');
+                        document.getElementById(poolId).appendChild(this);
+                        this.classList.remove('selected');
+                        if (activeDrag === this) activeDrag = null;
+                        playSound('tick');
+                    }
+                    return;
+                }
+
+                // Nếu item đang ở kho:
+                // Click lại chính nó thì hủy chọn
+                if (activeDrag === this) {
+                    this.classList.remove('selected');
+                    activeDrag = null;
+                    playSound('tick');
+                    return;
+                }
+
+                // Click chọn thẻ mới
+                dragItems.forEach(i => i.classList.remove('selected'));
+                this.classList.add('selected');
+                activeDrag = this;
+                playSound('tick');
+            });
+        });
+
+        dropzones.forEach(zone => {
+            // --- SỰ KIỆN CHO KÉO THẢ (Chuột) ---
+            zone.addEventListener('dragover', function(e) {
+                if(isSubmitted) return;
+                e.preventDefault(); // Cho phép thả
+            });
+
+            zone.addEventListener('drop', function(e) {
+                if(isSubmitted) return;
+                e.preventDefault();
+                
+                if (draggedItem) {
+                    // Nếu ô đã có sẵn item -> trả item cũ về kho
+                    if (this.children.length > 0) {
+                        const oldItem = this.children[0];
+                        if (oldItem === draggedItem) return;
+                        const poolId = 'pool-' + oldItem.getAttribute('data-pool');
+                        document.getElementById(poolId).appendChild(oldItem);
+                    }
+                    this.appendChild(draggedItem);
+                    
+                    // Nếu có thẻ nào đang được click chọn trước đó thì hủy đi
+                    if (activeDrag) {
+                        activeDrag.classList.remove('selected');
+                        activeDrag = null;
+                    }
+                    playSound('tick');
+                }
+            });
+
+            // --- SỰ KIỆN CHO CHẠM (Điện thoại) ---
+            zone.addEventListener('click', function() {
+                if(isSubmitted) return;
+                
+                // Nếu có item đang chọn và ô trống -> Thả vào
+                if (activeDrag && this.children.length === 0) {
+                    this.appendChild(activeDrag);
+                    activeDrag.classList.remove('selected');
+                    activeDrag = null;
+                    playSound('tick');
+                } 
+                // Nếu ô đã có item và click trúng mép ô -> Hoán đổi
+                else if (activeDrag && this.children.length > 0) {
+                    const oldItem = this.children[0];
+                    const poolId = 'pool-' + oldItem.getAttribute('data-pool');
+                    document.getElementById(poolId).appendChild(oldItem);
+                    
+                    this.appendChild(activeDrag);
+                    activeDrag.classList.remove('selected');
+                    activeDrag = null;
+                    playSound('tick');
+                }
+            });
+        });
+
+        // Bấm ra ngoài kho để hủy chọn hoặc kéo ngược lại kho
+        document.querySelectorAll('.pool').forEach(pool => {
+            // Hỗ trợ kéo thả ngược về kho
+            pool.addEventListener('dragover', function(e) {
+                if(isSubmitted) return;
+                e.preventDefault();
+            });
+            pool.addEventListener('drop', function(e) {
+                if(isSubmitted) return;
+                e.preventDefault();
+                if (draggedItem && draggedItem.parentElement.classList.contains('dropzone')) {
+                    if ('pool-' + draggedItem.getAttribute('data-pool') === this.id) {
+                        this.appendChild(draggedItem);
+                        playSound('tick');
+                    }
+                }
+            });
+
+            // Chạm ra ngoài hủy chọn
+            pool.addEventListener('click', function(e) {
+                if (e.target === this && activeDrag) {
+                     activeDrag.classList.remove('selected');
+                     activeDrag = null;
+                }
+            });
+        });
+    }
+
+    function startGame() {
+        const name = document.getElementById('studentName').value.trim();
+        const className = document.getElementById('studentClass').value.trim();
+
+        if (!name || !className) {
+            showAlert("Vui lòng nhập đầy đủ Họ Tên và Lớp để bắt đầu!");
+            return;
+        }
+
+        // Xáo trộn vị trí thẻ kéo thả
+        shufflePool('pool-q1');
+        shufflePool('pool-q7');
+
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        document.getElementById('display-user').innerText = `Học sinh: ${name} - Lớp: ${className}`;
+        
+        setupDragAndDrop();
+        startTimer();
+
+        // Khởi tạo Audio context (Chính sách trình duyệt cần user click mới tạo đc)
+        if(!audioCtx) audioCtx = new AudioContext();
+    }
+
+    function startTimer() {
+        const timerEl = document.getElementById('timer');
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            let m = Math.floor(timeLeft / 60);
+            let s = timeLeft % 60;
+            timerEl.innerText = `${m < 10 ? '0'+m : m}:${s < 10 ? '0'+s : s}`;
+
+            if (timeLeft <= 60) {
+                timerEl.classList.add('warning'); // Nhấp nháy đỏ khi < 1 phút
+            }
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                timerEl.innerText = "HẾT GIỜ";
+                submitGame('timeout'); // Tự động nộp
+            }
+        }, 1000);
+    }
+
+    function submitGame(trigger = 'manual') {
+        if(isSubmitted) return;
+        isSubmitted = true;
+        clearInterval(timerInterval); // Dừng đồng hồ
+        
+        document.getElementById('btn-submit').style.display = 'none';
+        document.getElementById('questions-container').classList.add('locked');
+        
+        let totalScore = 0;
+        let perfectCount = 0;
+        let isPerfectSound = true;
+        
+        let submissionDetails = {}; 
+
+        // Hàm helper xử lý kết quả UI
+        function setCardResult(qId, score, maxScore, feedbackHtml) {
+            const card = document.getElementById(`card-${qId}`);
+            const fb = document.getElementById(`fb-${qId}`);
+            
+            // Xử lý sai số thập phân
+            let isPerfect = Math.abs(score - maxScore) < 0.01; 
+            
+            if (isPerfect) {
+                card.classList.add('correct-border');
+                fb.classList.add('feedback-correct');
+                perfectCount++;
+            } else {
+                card.classList.add('incorrect-border');
+                fb.classList.add('feedback-incorrect');
+                isPerfectSound = false;
+            }
+            
+            fb.innerHTML = `<strong>Điểm: ${score.toFixed(2)} / ${maxScore}</strong><br><br>${feedbackHtml}`;
+            fb.classList.add('show');
+            
+            totalScore += score;
+            submissionDetails[qId] = `${score.toFixed(2)}/${maxScore}`;
+        }
+
+        // --- CÂU 1 (3 điểm) ---
+        let q1Correct = 0;
+        const q1Zones = document.querySelectorAll('#card-q1 .dropzone');
+        let q1Errors = [];
+        q1Zones.forEach(zone => {
+            const target = zone.getAttribute('data-target');
+            if (zone.children.length > 0 && zone.children[0].getAttribute('data-val') === target) {
+                q1Correct++;
+            } else {
+                q1Errors.push(target);
+            }
+        });
+        let q1Score = q1Correct * 0.333333; // ~0.33 đ / cặp
+        if(q1Correct === 9) q1Score = 3; // Làm tròn
+        let q1Fb = q1Correct === 9 
+            ? "Tất cả đều chính xác! (Đáp án: Sc->3d14s2, Ti->3d24s2, V->3d34s2, Cr->3d54s1, Mn->3d54s2, Fe->3d64s2, Co->3d74s2, Ni->3d84s2, Cu->3d104s1)" 
+            : `Sai cấu hình của: ${q1Errors.join(', ')}.<br><strong>Đáp án đúng:</strong><br>Sc → [Ar]3d¹4s²<br>Ti → [Ar]3d²4s²<br>V → [Ar]3d³4s²<br>Cr → [Ar]3d⁵4s¹ (Bất thường)<br>Mn → [Ar]3d⁵4s²<br>Fe → [Ar]3d⁶4s²<br>Co → [Ar]3d⁷4s²<br>Ni → [Ar]3d⁸4s²<br>Cu → [Ar]3d¹⁰4s¹ (Bất thường)`;
+        setCardResult('q1', q1Score, 3, q1Fb);
+
+        // --- CÂU 2 (1 điểm) ---
+        const q2Ans = document.querySelector('input[name="q2"]:checked');
+        let q2Score = (q2Ans && q2Ans.value === 'C') ? 1 : 0;
+        let q2Fb = q2Score === 1 
+            ? "Chính xác! Các kim loại chuyển tiếp thuộc khối d." 
+            : "Sai. Đáp án đúng là <strong>C</strong>. Thuộc khối d (khối B), các electron hóa trị nằm trên các phân lớp 3d và 4s.";
+        setCardResult('q2', q2Score, 1, q2Fb);
+
+        // --- CÂU 3 (2 điểm) ---
+        const ans3a = ['Ti', 'V', 'Cr', 'Fe', 'Co', 'Ni'];
+        const ans3b = ['V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu'];
+        
+        let q3aChecked = Array.from(document.querySelectorAll('input[data-q="q3a"]:checked')).map(el => el.value);
+        let q3bChecked = Array.from(document.querySelectorAll('input[data-q="q3b"]:checked')).map(el => el.value);
+        
+        let q3aCorrect = ans3a.every(val => q3aChecked.includes(val)) && ans3a.length === q3aChecked.length;
+        let q3bCorrect = ans3b.every(val => q3bChecked.includes(val)) && ans3b.length === q3bChecked.length;
+        
+        let q3Score = (q3aCorrect ? 1 : 0) + (q3bCorrect ? 1 : 0);
+        let q3Fb = "";
+        if(q3Score === 2) q3Fb = "Rất tốt! Bạn đã tra bảng chính xác.";
+        else {
+            q3Fb += (!q3aCorrect) ? "Ý a sai. <strong>Đáp án đúng: Ti, V, Cr, Fe, Co, Ni.</strong><br>" : "Ý a đúng.<br>";
+            q3Fb += (!q3bCorrect) ? "Ý b sai. <strong>Đáp án đúng: V, Cr, Mn, Fe, Co, Ni, Cu.</strong>" : "Ý b đúng.";
+        }
+        setCardResult('q3', q3Score, 2, q3Fb);
+
+        // --- CÂU 4 (1 điểm) ---
+        const ans4 = ['A', 'B', 'C'];
+        let q4Checked = Array.from(document.querySelectorAll('input[name="q4"]:checked')).map(el => el.value);
+        let q4Score = (ans4.every(val => q4Checked.includes(val)) && ans4.length === q4Checked.length && q4Checked.length > 0) ? 1 : 0;
+        let q4Fb = q4Score === 1 
+            ? "Chính xác! Cả 3 ý A, B, C đều đúng." 
+            : "Chưa chính xác. <strong>Đáp án đúng là A, B, C</strong>. Kim loại chuyển tiếp cứng hơn, nặng hơn và có nhiệt độ nóng chảy cao hơn K, Ca (kim loại s).";
+        setCardResult('q4', q4Score, 1, q4Fb);
+
+        // --- CÂU 5 (1 điểm) ---
+        const q5Ans = document.querySelector('input[name="q5"]:checked');
+        let q5Score = (q5Ans && q5Ans.value === 'B') ? 1 : 0;
+        let q5Fb = q5Score === 1 
+            ? "Đúng! Cr có cấu hình bất thường [Ar]3d⁵4s¹ để đạt trạng thái bán bão hòa." 
+            : "Sai. <strong>Đáp án đúng là B (Cr)</strong>.";
+        setCardResult('q5', q5Score, 1, q5Fb);
+
+        // --- CÂU 6 (1 điểm) ---
+        const ans6 = ['T', 'T', 'F', 'F'];
+        let q6Score = 0;
+        let q6FbArr = [];
+        for(let i=1; i<=4; i++) {
+            const ans = document.querySelector(`input[name="q6_${i}"]:checked`);
+            if (ans && ans.value === ans6[i-1]) {
+                q6Score += 0.25;
+            } else {
+                q6FbArr.push(`Ý ${i}`);
+            }
+        }
+        let q6Fb = q6Score === 1 
+            ? "Hoàn toàn chính xác!" 
+            : `Sai ở ${q6FbArr.join(', ')}.<br><strong>Đáp án đúng:</strong><br>1-Đúng (Sc đến Cu).<br>2-Đúng (Đồng dẫn điện tốt).<br>3-Sai (Cr là 3d⁵4s¹, không phải 3d⁴4s²).<br>4-Sai (Nhiệt độ nóng chảy cao hơn, không phải thấp hơn).`;
+        setCardResult('q6', q6Score, 1, q6Fb);
+
+        // --- CÂU 7 (1 điểm) ---
+        let q7Correct = 0;
+        const q7Zones = document.querySelectorAll('#card-q7 .dropzone');
+        q7Zones.forEach(zone => {
+            const target = zone.getAttribute('data-target');
+            if (zone.children.length > 0 && zone.children[0].getAttribute('data-val') === target) {
+                q7Correct++;
+            }
+        });
+        let q7Score = q7Correct === 3 ? 1 : 0;
+        let q7Fb = q7Score === 1 
+            ? "Ứng dụng rất chuẩn!" 
+            : "Sai sót! <strong>Đáp án đúng:</strong><br>Dây dẫn điện → Đồng<br>Mạ chống gỉ → Crom<br>Hợp kim hàng không → Titan.";
+        setCardResult('q7', q7Score, 1, q7Fb);
+
+        totalScore = Math.round(totalScore * 100) / 100;
+        document.getElementById('final-score').innerText = totalScore;
+        document.getElementById('perfect-count').innerText = `Thống kê: Làm đúng hoàn toàn ${perfectCount}/7 câu.`;
+        
+        const msgEl = document.getElementById('result-message');
+        const pct = (totalScore / 10) * 100;
+        
+        // Phân loại nhận xét
+        if (pct >= 90) { msgEl.innerText = "🌟 Xuất sắc!"; msgEl.style.color = 'var(--correct)'; }
+        else if (pct >= 70) { msgEl.innerText = "👍 Tốt!"; msgEl.style.color = '#3b82f6'; }
+        else if (pct >= 50) { msgEl.innerText = "📘 Cần luyện thêm!"; msgEl.style.color = 'var(--accent)'; }
+        else { msgEl.innerText = "💪 Cố gắng hơn nhé!"; msgEl.style.color = 'var(--incorrect)'; }
+        
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('result-user-info').innerText = document.getElementById('display-user').innerText + (trigger==='timeout' ? " (Nộp bài do Hết Giờ)" : "");
+
+        if (isPerfectSound) playSound('correct'); else playSound('incorrect');
+        
+        // Cuộn mượt xuống màn hình kết quả
+        setTimeout(() => {
+             document.getElementById('result-screen').scrollIntoView({ behavior: 'smooth' });
+        }, 500);
+
+        try {
+            const now = new Date();
+            const timeString = ('0'+now.getHours()).slice(-2) + ':' + ('0'+now.getMinutes()).slice(-2) + ' ' + 
+                               ('0'+now.getDate()).slice(-2) + '/' + ('0'+(now.getMonth()+1)).slice(-2);
+            
+            const newRecord = {
+                name: document.getElementById('studentName').value.trim(),
+                className: document.getElementById('studentClass').value.trim(),
+                score: totalScore,
+                time: timeString,
+                details: submissionDetails
+            };
+            
+            // Lấy danh sách cũ từ bộ nhớ, thêm bài mới làm vào và lưu lại
+            let savedData = JSON.parse(localStorage.getItem('chemGameResults') || '[]');
+            savedData.push(newRecord);
+            localStorage.setItem('chemGameResults', JSON.stringify(savedData));
+        } catch (e) {
+            console.error("Lỗi khi lưu cục bộ:", e);
+        }
+
+        // -- MÃ KẾT NỐI GOOGLE SHEETS --
+        const studentName = document.getElementById('studentName').value;
+        const studentClass = document.getElementById('studentClass').value;
+        
+        // Dán URL Web App Script của bạn vào biến này
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw1EhBZXyZ6EBBh7p8JKXps5PiczzhTNkFOT6EhidNgXY51HFaJ0ZqXby0S918urrdc/exec"; 
+        
+        if (WEB_APP_URL !== "URL_CUA_BAN_TAI_DAY") {
+            fetch(WEB_APP_URL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: studentName,
+                    class: studentClass,
+                    score: totalScore,
+                    details: submissionDetails
+                })
+            }).catch(error => console.log('Lỗi kết nối tới Sheet', error));
+        }
+    }
+
+    function resetGame() {
+        // Xóa bộ đếm thời gian
+        clearInterval(timerInterval);
+        timeLeft = 600;
+        isSubmitted = false;
+        activeDrag = null;
+
+        // Đặt lại các màn hình hiển thị
+        document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('login-screen').style.display = 'flex';
+        
+        // Xóa thông tin đăng nhập cũ
+        document.getElementById('studentName').value = '';
+        document.getElementById('studentClass').value = '';
+        
+        // Mở lại nút Nộp bài và bỏ khóa khung câu hỏi
+        document.getElementById('btn-submit').style.display = 'inline-block';
+        document.getElementById('questions-container').classList.remove('locked');
+        
+        // Khôi phục đồng hồ hiển thị
+        document.getElementById('timer').innerText = '10:00';
+        document.getElementById('timer').classList.remove('warning');
+
+        // Trả lại các thẻ kéo thả về kho ban đầu
+        document.querySelectorAll('.dropzone').forEach(zone => {
+            if (zone.children.length > 0) {
+                const item = zone.children[0];
+                const poolId = 'pool-' + item.getAttribute('data-pool');
+                document.getElementById(poolId).appendChild(item);
+            }
+        });
+        document.querySelectorAll('.drag-item').forEach(item => {
+            item.classList.remove('selected');
+            item.style.opacity = '1';
+        });
+
+        // Xóa toàn bộ lựa chọn trắc nghiệm, nối dữ liệu, đúng/sai
+        document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(input => {
+            input.checked = false;
+        });
+
+        // Xóa các màu viền phản hồi đúng/sai trên câu hỏi
+        document.querySelectorAll('.question-card').forEach(card => {
+            card.classList.remove('correct-border', 'incorrect-border');
+        });
+        document.querySelectorAll('.feedback').forEach(fb => {
+            fb.classList.remove('show', 'feedback-correct', 'feedback-incorrect');
+            fb.innerHTML = '';
+        });
+        
+        // Tự động cuộn trang lên đầu
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+</script>
+</body>
+</html>
